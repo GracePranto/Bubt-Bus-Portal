@@ -1,0 +1,430 @@
+<!--
+============================================
+FILE: templates/index.html
+PURPOSE: Main Single Page Application for BUBT Bus Portal
+AUTHOR: Nahid Hassan (ID: 20234103211) - Frontend Developer (UI/UX)
+CONTRIBUTORS:
+  - Grace Pranto Bairagee (ID: 20234103237) - Map containers & GPS UI
+  - Afroza Hoque Rimu (ID: 20234103239) - Toast notifications & validation hooks
+  - Maksura Jahan Likhon (ID: 20324103254) - Template variables integration
+  - Ashik Roy (ID: 20234103268) - Dynamic data placeholders
+============================================
+-->
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BUBT Bus Portal</title>
+    
+    <!-- Leaflet CSS for maps (Grace's section) -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    
+    <!-- Custom styles -->
+    <link rel="stylesheet" href="{% static 'css/styles.css' %}">
+</head>
+<body>
+
+<!-- ============================================
+     LOADING SCREEN (3 second splash)
+     AUTHOR: Nahid Hassan
+     ============================================ -->
+<div id="loader-screen" class="loader-screen">
+    <div class="loader-content">
+        <img src="https://images.seeklogo.com/logo-png/49/2/bubt-logo-png_seeklogo-498306.png" 
+             alt="BUBT Logo" class="loader-logo">
+        <h1 class="loader-title">BUBT Bus Portal</h1>
+        <div class="loader-bar">
+            <div class="loader-bar-fill"></div>
+        </div>
+        <p class="loader-tagline">Smart Transit. Smarter Students.</p>
+    </div>
+</div>
+
+<!-- ============================================
+     MAIN APP CONTAINER (Letterbox layout)
+     AUTHOR: Nahid Hassan
+     ============================================ -->
+<div id="app" class="app-container hidden">
+    
+    <!-- Backdrop image overlay -->
+    <div class="backdrop"></div>
+    
+    <!-- Top header bar (visible only when logged in) -->
+    <header id="top-header" class="top-header hidden">
+        <div class="header-left">
+            <img src="https://images.seeklogo.com/logo-png/49/2/bubt-logo-png_seeklogo-498306.png" 
+                 alt="BUBT" class="header-logo">
+            <div>
+                <div class="header-title">BUBT Bus Portal</div>
+                <div class="header-subtitle" id="header-user-info"></div>
+            </div>
+        </div>
+        <div class="header-right">
+            <button class="header-btn" onclick="App.goHome()">🏠 Home</button>
+            <button class="header-btn logout-btn" onclick="App.logout()">⏻ Logout</button>
+        </div>
+    </header>
+
+    <!-- ============================================
+         AUTH SECTION (Login & Register)
+         AUTHOR: Nahid Hassan
+         CONTRIBUTOR: Maksura Jahan Likhon (form action handlers)
+         ============================================ -->
+    <section id="auth-section" class="section auth-section">
+        <div class="auth-card">
+            <img src="https://images.seeklogo.com/logo-png/49/2/bubt-logo-png_seeklogo-498306.png" 
+                 alt="BUBT" class="auth-logo">
+            <h2 class="auth-title">Welcome to BUBT Bus Portal</h2>
+            
+            <!-- Tabs -->
+            <div class="auth-tabs">
+                <button class="auth-tab active" data-tab="login" onclick="App.switchAuthTab('login')">Login</button>
+                <button class="auth-tab" data-tab="register" onclick="App.switchAuthTab('register')">Register</button>
+            </div>
+            
+            <!-- Login Form -->
+            <form id="login-form" class="auth-form" onsubmit="App.handleLogin(event)">
+                <div class="form-group">
+                    <label>University ID</label>
+                    <input type="text" id="login-uid" placeholder="Student or Admin ID" required>
+                </div>
+                <div class="form-group">
+                    <label>Password</label>
+                    <input type="password" id="login-pw" placeholder="Your password" required>
+                </div>
+                <button type="submit" class="btn btn-primary btn-full">Sign In →</button>
+                <p class="auth-hint">
+                    💡 Test accounts:<br>
+                    Student: <code>STU2024001 / student123</code><br>
+                    Admin: <code>ADMIN001 / admin123</code>
+                </p>
+            </form>
+            
+            <!-- Register Form -->
+            <form id="register-form" class="auth-form hidden" onsubmit="App.handleRegister(event)">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>University ID</label>
+                        <input type="text" id="reg-uid" placeholder="Your ID" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Role</label>
+                        <select id="reg-role" required>
+                            <option value="student">Student</option>
+                            <option value="admin">Admin</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Full Name</label>
+                    <input type="text" id="reg-name" placeholder="Your name" required>
+                </div>
+                <div class="form-group">
+                    <label>Email</label>
+                    <input type="email" id="reg-email" placeholder="you@bubt.edu.bd" required>
+                </div>
+                <div class="form-group">
+                    <label>Phone (optional)</label>
+                    <input type="tel" id="reg-phone" placeholder="01XXXXXXXXX">
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Password</label>
+                        <input type="password" id="reg-pw" placeholder="Min 6 chars" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Confirm</label>
+                        <input type="password" id="reg-pw2" placeholder="Repeat" required>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary btn-full">Create Account ✨</button>
+            </form>
+        </div>
+    </section>
+
+    <!-- ============================================
+         STUDENT DASHBOARD
+         AUTHOR: Nahid Hassan
+         ============================================ -->
+    <section id="student-dashboard" class="section dashboard hidden">
+        <div class="dashboard-header">
+            <h2>Welcome back, <span id="student-name">Student</span> 👋</h2>
+            <p>What would you like to do today?</p>
+        </div>
+        <div class="dashboard-grid">
+            <button class="dash-card" onclick="App.showSection('map-section')">
+                <div class="dash-icon">🗺️</div>
+                <div class="dash-label">Live Map</div>
+                <div class="dash-desc">Track buses in real-time</div>
+            </button>
+            <button class="dash-card" onclick="App.showSection('schedule-section')">
+                <div class="dash-icon">📅</div>
+                <div class="dash-label">Schedule</div>
+                <div class="dash-desc">View bus timings</div>
+            </button>
+            <button class="dash-card" onclick="App.showSection('notice-section')">
+                <div class="dash-icon">📢</div>
+                <div class="dash-label">Notice Board</div>
+                <div class="dash-desc">Latest announcements</div>
+            </button>
+            <button class="dash-card" onclick="App.showSection('complaint-section')">
+                <div class="dash-icon">📝</div>
+                <div class="dash-label">Post Complaint</div>
+                <div class="dash-desc">Share feedback</div>
+            </button>
+        </div>
+    </section>
+
+    <!-- ============================================
+         ADMIN DASHBOARD
+         AUTHOR: Nahid Hassan
+         ============================================ -->
+    <section id="admin-dashboard" class="section dashboard hidden">
+        <div class="dashboard-header">
+            <h2>Admin Panel — <span id="admin-name">Administrator</span></h2>
+            <p>Manage the BUBT transport system</p>
+        </div>
+        <div class="dashboard-grid">
+            <button class="dash-card" onclick="App.showSection('map-section')">
+                <div class="dash-icon">🗺️</div>
+                <div class="dash-label">Live Map</div>
+                <div class="dash-desc">Monitor bus locations</div>
+            </button>
+            <button class="dash-card" onclick="App.showSection('schedule-admin-section')">
+                <div class="dash-icon">⏰</div>
+                <div class="dash-label">Edit Schedule</div>
+                <div class="dash-desc">Update timings</div>
+            </button>
+            <button class="dash-card" onclick="App.showSection('notice-admin-section')">
+                <div class="dash-icon">📣</div>
+                <div class="dash-label">Post Notice</div>
+                <div class="dash-desc">Make announcements</div>
+            </button>
+            <button class="dash-card" onclick="App.showSection('complaint-admin-section')">
+                <div class="dash-icon">📋</div>
+                <div class="dash-label">Read Complaints</div>
+                <div class="dash-desc">Review feedback</div>
+            </button>
+        </div>
+        <div class="admin-extras">
+            <button class="btn btn-secondary" onclick="window.open('/gps-sender/', '_blank')">
+                📱 Open GPS Sender (for paired phone)
+            </button>
+        </div>
+    </section>
+
+    <!-- ============================================
+         MAP SECTION (Grace's domain)
+         AUTHOR: Grace Pranto Bairagee
+         ============================================ -->
+    <section id="map-section" class="section hidden">
+        <div class="section-header">
+            <button class="back-btn" onclick="App.goHome()">← Back</button>
+            <h2>🗺️ Live Bus Tracking</h2>
+        </div>
+        <div class="map-tabs">
+            <button class="map-tab active" data-tab="simulation" onclick="MapManager.switchTab('simulation')">
+                🎬 Simulation Mode
+            </button>
+            <button class="map-tab" data-tab="realtime" onclick="MapManager.switchTab('realtime')">
+                📡 Real-Time GPS
+            </button>
+        </div>
+        <div class="map-container">
+            <div id="map" class="leaflet-map"></div>
+            <div class="map-legend" id="map-legend"></div>
+        </div>
+        <div class="map-info" id="map-info">
+            <span id="map-mode-info">🎬 Simulation: Buses move automatically along their routes</span>
+        </div>
+    </section>
+
+    <!-- ============================================
+         SCHEDULE SECTION (Student view)
+         AUTHOR: Nahid Hassan
+         ============================================ -->
+    <section id="schedule-section" class="section hidden">
+        <div class="section-header">
+            <button class="back-btn" onclick="App.goHome()">← Back</button>
+            <h2>📅 Bus Schedules</h2>
+        </div>
+        <div id="schedule-list" class="schedule-list">
+            <p class="loading-msg">Loading schedules...</p>
+        </div>
+    </section>
+
+    <!-- ============================================
+         NOTICE BOARD SECTION (Student view)
+         AUTHOR: Nahid Hassan
+         ============================================ -->
+    <section id="notice-section" class="section hidden">
+        <div class="section-header">
+            <button class="back-btn" onclick="App.goHome()">← Back</button>
+            <h2>📢 Notice Board</h2>
+        </div>
+        <div id="notice-list" class="notice-list">
+            <p class="loading-msg">Loading notices...</p>
+        </div>
+    </section>
+
+    <!-- ============================================
+         COMPLAINT SECTION (Student post)
+         AUTHOR: Nahid Hassan
+         CONTRIBUTOR: Afroza Hoque Rimu - Form validation
+         ============================================ -->
+    <section id="complaint-section" class="section hidden">
+        <div class="section-header">
+            <button class="back-btn" onclick="App.goHome()">← Back</button>
+            <h2>📝 Post a Complaint</h2>
+        </div>
+        <form class="complaint-form" onsubmit="App.handleComplaintSubmit(event)">
+            <div class="form-group">
+                <label>Subject</label>
+                <input type="text" id="complaint-subject" placeholder="Brief subject (min 5 chars)" required>
+            </div>
+            <div class="form-group">
+                <label>Related Bus (optional)</label>
+                <select id="complaint-bus">
+                    <option value="">-- Not specific to a bus --</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Message</label>
+                <textarea id="complaint-message" rows="6" placeholder="Describe your issue (min 10 chars)" required></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary">Submit Complaint 📤</button>
+        </form>
+        <div class="my-complaints">
+            <h3>Your Previous Complaints</h3>
+            <div id="my-complaints-list">
+                <p class="loading-msg">Loading...</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- ============================================
+         ADMIN: SCHEDULE EDITOR
+         AUTHOR: Nahid Hassan
+         ============================================ -->
+    <section id="schedule-admin-section" class="section hidden">
+        <div class="section-header">
+            <button class="back-btn" onclick="App.goHome()">← Back</button>
+            <h2>⏰ Manage Schedules</h2>
+        </div>
+        <form class="admin-form" onsubmit="App.handleScheduleAdd(event)">
+            <h3>Add New Schedule</h3>
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Bus</label>
+                    <select id="sched-bus" required></select>
+                </div>
+                <div class="form-group">
+                    <label>Departure Time</label>
+                    <input type="time" id="sched-time" required>
+                </div>
+                <div class="form-group">
+                    <label>Direction</label>
+                    <select id="sched-direction" required>
+                        <option value="to_campus">To Campus</option>
+                        <option value="from_campus">From Campus</option>
+                    </select>
+                </div>
+            </div>
+            <button type="submit" class="btn btn-primary">Add Schedule ➕</button>
+        </form>
+        <div class="admin-list">
+            <h3>Current Schedules</h3>
+            <div id="admin-schedule-list"><p class="loading-msg">Loading...</p></div>
+        </div>
+    </section>
+
+    <!-- ============================================
+         ADMIN: NOTICE POSTER
+         AUTHOR: Nahid Hassan
+         ============================================ -->
+    <section id="notice-admin-section" class="section hidden">
+        <div class="section-header">
+            <button class="back-btn" onclick="App.goHome()">← Back</button>
+            <h2>📣 Post a Notice</h2>
+        </div>
+        <form class="admin-form" onsubmit="App.handleNoticePost(event)">
+            <div class="form-group">
+                <label>Title</label>
+                <input type="text" id="notice-title" placeholder="Notice title" required>
+            </div>
+            <div class="form-group">
+                <label>Priority</label>
+                <select id="notice-priority">
+                    <option value="low">Low</option>
+                    <option value="medium" selected>Medium</option>
+                    <option value="high">High</option>
+                    <option value="urgent">Urgent</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Content</label>
+                <textarea id="notice-content" rows="5" placeholder="Notice details..." required></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary">Publish Notice 📣</button>
+        </form>
+        <div class="admin-list">
+            <h3>Existing Notices</h3>
+            <div id="admin-notice-list"><p class="loading-msg">Loading...</p></div>
+        </div>
+    </section>
+
+    <!-- ============================================
+         ADMIN: COMPLAINT VIEWER
+         AUTHOR: Nahid Hassan
+         ============================================ -->
+    <section id="complaint-admin-section" class="section hidden">
+        <div class="section-header">
+            <button class="back-btn" onclick="App.goHome()">← Back</button>
+            <h2>📋 Student Complaints</h2>
+        </div>
+        <div id="admin-complaint-list" class="complaint-list">
+            <p class="loading-msg">Loading...</p>
+        </div>
+    </section>
+
+    <!-- ============================================
+         CREDITS BUTTON & MODAL
+         AUTHOR: Nahid Hassan
+         ============================================ -->
+    <button id="credits-btn" class="credits-btn" onclick="App.showCredits()" title="Team Credits">
+        👥
+    </button>
+    
+    <div id="credits-modal" class="modal hidden" onclick="App.hideCredits()">
+        <div class="modal-content" onclick="event.stopPropagation()">
+            <button class="modal-close" onclick="App.hideCredits()">×</button>
+            <img src="https://images.seeklogo.com/logo-png/49/2/bubt-logo-png_seeklogo-498306.png" 
+                 alt="BUBT" class="modal-logo">
+            <h2>Project Team</h2>
+            <p class="modal-subtitle">BUBT Bus Portal — Software Engineering Lab</p>
+            <div id="credits-list" class="credits-list"></div>
+        </div>
+    </div>
+
+</div>
+
+<!-- ============================================
+     SCRIPT IMPORTS
+     ============================================ -->
+<!-- Leaflet JS (Grace's maps) -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<!-- Rimu's validation utilities (must load first) -->
+<script src="{% static 'js/validation.js' %}"></script>
+
+<!-- Main app logic (Nahid + Maksura) -->
+<script src="{% static 'js/app.js' %}"></script>
+
+<!-- Map modules (Grace) -->
+<script src="{% static 'js/map_simulation.js' %}"></script>
+<script src="{% static 'js/map_realtime.js' %}"></script>
+
+</body>
+</html>

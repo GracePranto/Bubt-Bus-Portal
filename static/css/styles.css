@@ -1,0 +1,582 @@
+/*
+============================================
+FILE: static/css/styles.css
+PURPOSE: Complete styling for BUBT Bus Portal
+AUTHOR: Nahid Hassan (ID: 20234103211) - Frontend Developer (UI/UX)
+CONTRIBUTORS:
+  - Afroza Hoque Rimu (ID: 20234103239) - Responsive breakpoints & accessibility
+  - Grace Pranto Bairagee (ID: 20234103237) - Map container styles
+============================================
+*/
+
+/* ============================================
+   COLOR VARIABLES & RESET
+   AUTHOR: Nahid Hassan
+   ============================================ */
+:root {
+    --blue-primary: #1E40AF;
+    --blue-dark: #1E3A8A;
+    --blue-light: #3B82F6;
+    --green-accent: #10B981;
+    --green-dark: #059669;
+    --white: #FFFFFF;
+    --gray-light: #F3F4F6;
+    --gray: #9CA3AF;
+    --gray-dark: #374151;
+    --red: #EF4444;
+    --amber: #F59E0B;
+    --shadow: 0 8px 32px rgba(30, 64, 175, 0.15);
+    --shadow-lg: 0 20px 60px rgba(30, 64, 175, 0.25);
+    --radius: 14px;
+    --radius-sm: 8px;
+    --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: linear-gradient(135deg, var(--blue-dark), var(--blue-primary), var(--green-accent));
+    background-attachment: fixed;
+    min-height: 100vh;
+    color: var(--gray-dark);
+    overflow-x: hidden;
+}
+
+.hidden { display: none !important; }
+
+/* ============================================
+   LOADING SCREEN ANIMATION
+   AUTHOR: Nahid Hassan
+   ============================================ */
+.loader-screen {
+    position: fixed; inset: 0; z-index: 10000;
+    background: linear-gradient(135deg, var(--blue-dark), var(--blue-primary));
+    display: flex; align-items: center; justify-content: center;
+    animation: fadeIn 0.4s ease;
+}
+
+.loader-screen.fade-out {
+    animation: fadeOut 0.6s ease forwards;
+}
+
+.loader-content {
+    text-align: center; color: white;
+}
+
+.loader-logo {
+    width: 130px; height: 130px;
+    background: white; padding: 18px; border-radius: 50%;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.4);
+    animation: logoSpin 1.4s ease-out, logoFloat 3s ease-in-out infinite 1.4s;
+}
+
+.loader-title {
+    font-size: 2.2em; margin-top: 25px; font-weight: 700;
+    letter-spacing: 1px;
+    animation: slideUp 0.7s ease 0.4s both;
+}
+
+.loader-bar {
+    width: 240px; height: 4px; margin: 30px auto 15px;
+    background: rgba(255,255,255,0.2); border-radius: 4px;
+    overflow: hidden;
+}
+
+.loader-bar-fill {
+    height: 100%; width: 0;
+    background: linear-gradient(90deg, var(--green-accent), white);
+    animation: fillBar 2.6s ease-out forwards;
+}
+
+.loader-tagline {
+    font-size: 0.95em; opacity: 0.85;
+    animation: slideUp 0.7s ease 0.7s both;
+}
+
+@keyframes fadeIn { from{opacity:0;} to{opacity:1;} }
+@keyframes fadeOut { to{opacity:0; visibility:hidden;} }
+@keyframes logoSpin {
+    from { transform: scale(0) rotate(-180deg); opacity: 0; }
+    to { transform: scale(1) rotate(0); opacity: 1; }
+}
+@keyframes logoFloat {
+    0%,100% { transform: translateY(0); }
+    50% { transform: translateY(-8px); }
+}
+@keyframes slideUp {
+    from { transform: translateY(30px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+}
+@keyframes fillBar { to { width: 100%; } }
+
+/* ============================================
+   APP CONTAINER & LETTERBOX LAYOUT
+   AUTHOR: Nahid Hassan
+   CONTRIBUTOR: Afroza Hoque Rimu - Responsive
+   ============================================ */
+.app-container {
+    max-width: 1400px;
+    margin: 0 auto;
+    min-height: 100vh;
+    position: relative;
+    padding: 20px;
+    animation: appFadeIn 0.6s ease;
+}
+
+@keyframes appFadeIn { from{opacity:0; transform:scale(0.98);} to{opacity:1; transform:scale(1);} }
+
+.backdrop {
+    position: fixed; inset: 0;
+    background: linear-gradient(135deg, rgba(30,64,175,0.85), rgba(16,185,129,0.7));
+    z-index: -1;
+}
+
+/* ============================================
+   TOP HEADER
+   AUTHOR: Nahid Hassan
+   ============================================ */
+.top-header {
+    background: rgba(255,255,255,0.95);
+    backdrop-filter: blur(12px);
+    border-radius: var(--radius);
+    padding: 14px 22px;
+    display: flex; justify-content: space-between; align-items: center;
+    box-shadow: var(--shadow);
+    margin-bottom: 20px;
+    animation: slideDown 0.5s ease;
+}
+
+@keyframes slideDown { from{transform:translateY(-30px); opacity:0;} to{transform:translateY(0); opacity:1;} }
+
+.header-left { display: flex; align-items: center; gap: 14px; }
+.header-logo { width: 44px; height: 44px; }
+.header-title { font-weight: 700; color: var(--blue-primary); font-size: 1.05em; }
+.header-subtitle { font-size: 0.8em; color: var(--gray); }
+
+.header-right { display: flex; gap: 8px; }
+.header-btn {
+    background: var(--gray-light); border: none; padding: 9px 14px;
+    border-radius: var(--radius-sm); cursor: pointer; font-weight: 600;
+    color: var(--gray-dark); transition: var(--transition); font-size: 0.9em;
+}
+.header-btn:hover { background: var(--blue-primary); color: white; transform: translateY(-2px); }
+.logout-btn:hover { background: var(--red); }
+
+/* ============================================
+   GENERIC SECTIONS
+   AUTHOR: Nahid Hassan
+   ============================================ */
+.section {
+    background: rgba(255,255,255,0.97);
+    backdrop-filter: blur(10px);
+    border-radius: var(--radius);
+    padding: 30px;
+    box-shadow: var(--shadow);
+    animation: sectionEnter 0.4s ease;
+}
+
+@keyframes sectionEnter {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.section-header {
+    display: flex; align-items: center; gap: 14px;
+    margin-bottom: 24px; padding-bottom: 16px;
+    border-bottom: 2px solid var(--gray-light);
+}
+
+.section-header h2 { color: var(--blue-primary); font-size: 1.5em; }
+
+.back-btn {
+    background: var(--gray-light); border: none; padding: 8px 14px;
+    border-radius: var(--radius-sm); cursor: pointer; font-weight: 600;
+    transition: var(--transition);
+}
+.back-btn:hover { background: var(--blue-primary); color: white; transform: translateX(-3px); }
+
+.loading-msg { text-align: center; color: var(--gray); padding: 40px; }
+
+/* ============================================
+   AUTH SECTION (Login/Register)
+   AUTHOR: Nahid Hassan
+   ============================================ */
+.auth-section {
+    display: flex; align-items: center; justify-content: center;
+    min-height: calc(100vh - 40px);
+    background: transparent; box-shadow: none; padding: 20px;
+}
+
+.auth-card {
+    background: rgba(255,255,255,0.98);
+    backdrop-filter: blur(15px);
+    border-radius: 20px; padding: 40px 36px;
+    box-shadow: var(--shadow-lg);
+    max-width: 460px; width: 100%;
+    animation: cardPop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes cardPop {
+    from { transform: scale(0.85) translateY(20px); opacity: 0; }
+    to { transform: scale(1) translateY(0); opacity: 1; }
+}
+
+.auth-logo { width: 70px; height: 70px; display: block; margin: 0 auto 12px; }
+.auth-title { text-align: center; color: var(--blue-primary); margin-bottom: 24px; font-size: 1.4em; }
+
+.auth-tabs {
+    display: flex; background: var(--gray-light);
+    border-radius: var(--radius-sm); padding: 4px; margin-bottom: 22px;
+}
+.auth-tab {
+    flex: 1; padding: 10px; border: none; background: transparent;
+    cursor: pointer; font-weight: 600; border-radius: 6px;
+    transition: var(--transition); color: var(--gray-dark);
+}
+.auth-tab.active {
+    background: var(--blue-primary); color: white;
+    box-shadow: 0 4px 12px rgba(30,64,175,0.3);
+}
+
+.auth-form { display: flex; flex-direction: column; gap: 14px; }
+.auth-hint {
+    text-align: center; font-size: 0.8em; color: var(--gray);
+    background: var(--gray-light); padding: 10px; border-radius: var(--radius-sm);
+}
+.auth-hint code {
+    background: white; padding: 2px 6px; border-radius: 4px;
+    font-size: 0.95em; color: var(--blue-primary);
+}
+
+/* ============================================
+   FORMS (used everywhere)
+   AUTHOR: Nahid Hassan
+   CONTRIBUTOR: Afroza Hoque Rimu - Validation styles
+   ============================================ */
+.form-group { display: flex; flex-direction: column; gap: 6px; }
+.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.form-group label {
+    font-size: 0.85em; font-weight: 600; color: var(--gray-dark);
+}
+.form-group input, .form-group select, .form-group textarea {
+    padding: 11px 14px; border: 2px solid var(--gray-light);
+    border-radius: var(--radius-sm); font-size: 0.95em;
+    transition: var(--transition); font-family: inherit;
+    background: white;
+}
+.form-group input:focus, .form-group select:focus, .form-group textarea:focus {
+    outline: none; border-color: var(--blue-primary);
+    box-shadow: 0 0 0 3px rgba(30,64,175,0.15);
+}
+.form-group textarea { resize: vertical; min-height: 90px; }
+
+/* ============================================
+   BUTTONS
+   AUTHOR: Nahid Hassan
+   ============================================ */
+.btn {
+    padding: 12px 24px; border: none; border-radius: var(--radius-sm);
+    cursor: pointer; font-weight: 600; font-size: 0.95em;
+    transition: var(--transition); display: inline-flex;
+    align-items: center; justify-content: center; gap: 6px;
+    font-family: inherit;
+}
+.btn-primary {
+    background: linear-gradient(135deg, var(--blue-primary), var(--blue-light));
+    color: white; box-shadow: 0 6px 20px rgba(30,64,175,0.35);
+}
+.btn-primary:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 28px rgba(30,64,175,0.45);
+}
+.btn-secondary {
+    background: var(--gray-light); color: var(--gray-dark);
+}
+.btn-secondary:hover { background: var(--green-accent); color: white; }
+.btn-danger { background: var(--red); color: white; }
+.btn-danger:hover { background: #DC2626; }
+.btn-full { width: 100%; }
+.btn-sm { padding: 6px 12px; font-size: 0.85em; }
+
+/* ============================================
+   DASHBOARD GRID
+   AUTHOR: Nahid Hassan
+   ============================================ */
+.dashboard-header { text-align: center; margin-bottom: 30px; }
+.dashboard-header h2 {
+    color: var(--blue-primary); font-size: 1.8em; margin-bottom: 6px;
+}
+.dashboard-header p { color: var(--gray); }
+
+.dashboard-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 18px; max-width: 900px; margin: 0 auto;
+}
+
+.dash-card {
+    background: white; border: none;
+    border-radius: var(--radius); padding: 28px 22px;
+    cursor: pointer; transition: var(--transition);
+    text-align: center; box-shadow: 0 4px 14px rgba(0,0,0,0.08);
+    position: relative; overflow: hidden;
+}
+.dash-card::before {
+    content: ''; position: absolute; top: 0; left: -100%;
+    width: 100%; height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(16,185,129,0.1), transparent);
+    transition: left 0.5s;
+}
+.dash-card:hover::before { left: 100%; }
+.dash-card:hover {
+    transform: translateY(-6px) scale(1.02);
+    box-shadow: 0 16px 36px rgba(30,64,175,0.2);
+}
+
+.dash-icon {
+    font-size: 3em; margin-bottom: 10px;
+    transition: var(--transition);
+}
+.dash-card:hover .dash-icon { transform: scale(1.15) rotate(5deg); }
+.dash-label {
+    font-weight: 700; color: var(--blue-primary);
+    font-size: 1.15em; margin-bottom: 4px;
+}
+.dash-desc { font-size: 0.85em; color: var(--gray); }
+
+.admin-extras {
+    text-align: center; margin-top: 30px;
+    padding-top: 20px; border-top: 1px dashed var(--gray-light);
+}
+
+/* ============================================
+   MAP STYLES (Grace's section)
+   AUTHOR: Grace Pranto Bairagee
+   ============================================ */
+.map-tabs {
+    display: flex; gap: 8px; margin-bottom: 16px;
+    background: var(--gray-light); padding: 5px; border-radius: var(--radius-sm);
+}
+.map-tab {
+    flex: 1; padding: 11px; border: none; background: transparent;
+    cursor: pointer; font-weight: 600; border-radius: 6px;
+    transition: var(--transition); color: var(--gray-dark);
+}
+.map-tab.active {
+    background: var(--blue-primary); color: white;
+    box-shadow: 0 4px 12px rgba(30,64,175,0.3);
+}
+
+.map-container {
+    position: relative; height: 500px; border-radius: var(--radius);
+    overflow: hidden; box-shadow: var(--shadow);
+}
+.leaflet-map { width: 100%; height: 100%; }
+
+.map-legend {
+    position: absolute; top: 12px; right: 12px; z-index: 1000;
+    background: white; padding: 12px; border-radius: var(--radius-sm);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15); font-size: 0.85em;
+    max-width: 200px;
+}
+.legend-item { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
+.legend-dot { width: 14px; height: 14px; border-radius: 50%; }
+
+.map-info {
+    margin-top: 14px; padding: 12px;
+    background: var(--gray-light); border-radius: var(--radius-sm);
+    text-align: center; font-size: 0.9em; color: var(--gray-dark);
+}
+
+/* ============================================
+   SCHEDULE LIST
+   AUTHOR: Nahid Hassan
+   ============================================ */
+.schedule-list { display: grid; gap: 16px; }
+.schedule-card {
+    background: white; border-left: 5px solid var(--blue-primary);
+    padding: 18px; border-radius: var(--radius);
+    box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+    transition: var(--transition);
+}
+.schedule-card:hover { transform: translateX(4px); box-shadow: var(--shadow); }
+.schedule-bus-name { font-size: 1.1em; font-weight: 700; color: var(--blue-primary); }
+.schedule-route { font-size: 0.85em; color: var(--gray); margin-bottom: 12px; }
+.schedule-trips { display: flex; flex-wrap: wrap; gap: 8px; }
+.trip-chip {
+    background: var(--gray-light); padding: 6px 12px;
+    border-radius: 20px; font-size: 0.85em; font-weight: 600;
+    color: var(--gray-dark);
+}
+.trip-chip.from-campus { background: #FEF3C7; color: #92400E; }
+.trip-chip.to-campus { background: #DBEAFE; color: #1E40AF; }
+
+/* ============================================
+   NOTICE LIST
+   AUTHOR: Nahid Hassan
+   ============================================ */
+.notice-list { display: grid; gap: 14px; }
+.notice-card {
+    background: white; padding: 18px; border-radius: var(--radius);
+    box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+    border-left: 5px solid var(--blue-primary);
+    transition: var(--transition);
+}
+.notice-card:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
+.notice-card.priority-urgent { border-left-color: var(--red); background: #FEF2F2; }
+.notice-card.priority-high { border-left-color: var(--amber); }
+.notice-card.priority-low { border-left-color: var(--gray); }
+
+.notice-title {
+    font-size: 1.1em; font-weight: 700; color: var(--blue-primary);
+    margin-bottom: 6px;
+}
+.notice-meta { font-size: 0.78em; color: var(--gray); margin-bottom: 10px; }
+.notice-content { color: var(--gray-dark); line-height: 1.5; }
+.priority-badge {
+    display: inline-block; padding: 2px 10px; border-radius: 12px;
+    font-size: 0.72em; font-weight: 700; text-transform: uppercase;
+    background: var(--blue-light); color: white; margin-left: 6px;
+}
+.priority-badge.urgent { background: var(--red); }
+.priority-badge.high { background: var(--amber); }
+.priority-badge.low { background: var(--gray); }
+
+/* ============================================
+   COMPLAINT FORMS & LIST
+   AUTHOR: Nahid Hassan
+   ============================================ */
+.complaint-form, .admin-form {
+    display: flex; flex-direction: column; gap: 14px;
+    max-width: 700px; margin: 0 auto 30px;
+    background: var(--gray-light); padding: 24px; border-radius: var(--radius);
+}
+.admin-form h3 { color: var(--blue-primary); margin-bottom: 6px; }
+.my-complaints, .admin-list { max-width: 800px; margin: 30px auto 0; }
+.my-complaints h3, .admin-list h3 {
+    color: var(--blue-primary); margin-bottom: 14px;
+    padding-bottom: 8px; border-bottom: 2px solid var(--gray-light);
+}
+
+.complaint-list { display: grid; gap: 14px; }
+.complaint-card {
+    background: white; padding: 16px; border-radius: var(--radius);
+    box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+    border-left: 4px solid var(--blue-primary);
+}
+.complaint-subject { font-weight: 700; color: var(--blue-primary); }
+.complaint-meta { font-size: 0.78em; color: var(--gray); margin: 4px 0 10px; }
+.complaint-message { color: var(--gray-dark); line-height: 1.5; margin-bottom: 10px; }
+
+.status-badge {
+    display: inline-block; padding: 3px 12px; border-radius: 12px;
+    font-size: 0.72em; font-weight: 700; text-transform: uppercase;
+}
+.status-pending { background: #FEF3C7; color: #92400E; }
+.status-reviewing { background: #DBEAFE; color: #1E40AF; }
+.status-resolved { background: #D1FAE5; color: #065F46; }
+.status-dismissed { background: #FEE2E2; color: #991B1B; }
+
+.admin-actions { display: flex; gap: 6px; margin-top: 8px; }
+
+/* ============================================
+   CREDITS BUTTON & MODAL
+   AUTHOR: Nahid Hassan
+   ============================================ */
+.credits-btn {
+    position: fixed; bottom: 24px; right: 24px;
+    width: 58px; height: 58px; border-radius: 50%; border: none;
+    background: linear-gradient(135deg, var(--green-accent), var(--blue-primary));
+    color: white; font-size: 1.6em; cursor: pointer;
+    box-shadow: 0 8px 24px rgba(16,185,129,0.4);
+    transition: var(--transition); z-index: 999;
+}
+.credits-btn:hover {
+    transform: scale(1.1) rotate(15deg);
+    box-shadow: 0 12px 32px rgba(16,185,129,0.6);
+}
+
+.modal {
+    position: fixed; inset: 0; z-index: 9999;
+    background: rgba(0,0,0,0.6); backdrop-filter: blur(6px);
+    display: flex; align-items: center; justify-content: center;
+    padding: 20px; animation: fadeIn 0.3s ease;
+}
+.modal-content {
+    background: white; padding: 36px;
+    border-radius: 20px; max-width: 520px; width: 100%;
+    max-height: 85vh; overflow-y: auto;
+    position: relative;
+    animation: cardPop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.modal-close {
+    position: absolute; top: 12px; right: 16px;
+    background: none; border: none; font-size: 2em;
+    cursor: pointer; color: var(--gray);
+    transition: var(--transition);
+}
+.modal-close:hover { color: var(--red); transform: rotate(90deg); }
+.modal-logo { width: 70px; height: 70px; display: block; margin: 0 auto 10px; }
+.modal-content h2 {
+    text-align: center; color: var(--blue-primary); margin-bottom: 6px;
+}
+.modal-subtitle {
+    text-align: center; color: var(--gray); font-size: 0.9em; margin-bottom: 22px;
+}
+
+.credits-list { display: flex; flex-direction: column; gap: 12px; }
+.credit-member {
+    display: flex; align-items: center; gap: 14px;
+    background: var(--gray-light); padding: 14px;
+    border-radius: var(--radius-sm); transition: var(--transition);
+}
+.credit-member:hover {
+    background: white; box-shadow: var(--shadow);
+    transform: translateX(4px);
+}
+.credit-avatar {
+    width: 42px; height: 42px; border-radius: 50%;
+    background: linear-gradient(135deg, var(--blue-primary), var(--green-accent));
+    color: white; display: flex; align-items: center; justify-content: center;
+    font-weight: 700; flex-shrink: 0;
+}
+.credit-info { flex: 1; }
+.credit-name { font-weight: 700; color: var(--blue-primary); }
+.credit-id { font-size: 0.8em; color: var(--gray); font-family: monospace; }
+.credit-role { font-size: 0.85em; color: var(--gray-dark); margin-top: 2px; }
+
+/* ============================================
+   RESPONSIVE BREAKPOINTS
+   AUTHOR: Afroza Hoque Rimu - Mobile testing
+   ============================================ */
+@media (max-width: 768px) {
+    .app-container { padding: 12px; }
+    .top-header { flex-direction: column; gap: 10px; padding: 12px; }
+    .header-right { width: 100%; justify-content: space-between; }
+    .section { padding: 20px 16px; }
+    .form-row { grid-template-columns: 1fr; }
+    .dashboard-grid { grid-template-columns: 1fr 1fr; gap: 12px; }
+    .dash-card { padding: 20px 14px; }
+    .dash-icon { font-size: 2.4em; }
+    .map-container { height: 400px; }
+    .auth-card { padding: 28px 22px; }
+    .modal-content { padding: 24px; }
+}
+
+@media (max-width: 480px) {
+    .dashboard-grid { grid-template-columns: 1fr; }
+    .loader-title { font-size: 1.6em; }
+    .credits-btn { width: 50px; height: 50px; font-size: 1.4em; }
+}
+
+/* ============================================
+   SCROLLBAR STYLING
+   AUTHOR: Nahid Hassan
+   ============================================ */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: var(--gray-light); }
+::-webkit-scrollbar-thumb {
+    background: var(--blue-primary); border-radius: 5px;
+}
+::-webkit-scrollbar-thumb:hover { background: var(--blue-dark); }
