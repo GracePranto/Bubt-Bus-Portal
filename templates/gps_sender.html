@@ -1,0 +1,247 @@
+<!--
+============================================
+FILE: templates/gps_sender.html
+PURPOSE: Page opened on a phone to broadcast GPS coordinates
+AUTHOR: Grace Pranto Bairagee (ID: 20234103237) - Real-time & Maps Specialist
+CONTRIBUTOR: Afroza Hoque Rimu (ID: 20234103239) - Detailed error diagnostics
+============================================
+-->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GPS Broadcaster — BUBT Bus</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: -apple-system, sans-serif;
+               background: linear-gradient(135deg, #1E40AF, #10B981);
+               color: white; min-height: 100vh; padding: 20px;
+               display: flex; align-items: center; justify-content: center; }
+        .card { background: rgba(0,0,0,0.4); backdrop-filter: blur(10px);
+                padding: 25px; border-radius: 16px; max-width: 420px; width: 100%; }
+        h1 { font-size: 1.4em; text-align: center; margin-bottom: 16px; }
+        label { font-size: 0.85em; opacity: 0.85; }
+        select, button { width: 100%; padding: 14px; border-radius: 8px;
+                          border: none; font-size: 1em; margin: 8px 0; }
+        button { background: #10B981; color: white; font-weight: bold;
+                 cursor: pointer; transition: 0.2s; }
+        button:hover { background: #059669; }
+        button:disabled { background: #6B7280; cursor: not-allowed; }
+        .stop-btn { background: #EF4444; }
+        .test-btn { background: #F59E0B; font-size: 0.9em; padding: 10px; }
+        .status { margin-top: 15px; padding: 12px; border-radius: 8px;
+                  background: rgba(255,255,255,0.1); font-size: 0.9em; }
+        .coords { font-family: monospace; font-size: 0.82em;
+                  word-break: break-all; margin-top: 6px; }
+        .indicator { display: inline-block; width: 10px; height: 10px;
+                     border-radius: 50%; background: #6B7280; margin-right: 6px; }
+        .indicator.active { background: #10B981; animation: pulse 1.5s infinite; }
+        .indicator.error { background: #EF4444; }
+        .error-box {
+            background: rgba(239,68,68,0.2); border: 1px solid #EF4444;
+            padding: 12px; border-radius: 8px; margin-top: 12px;
+            font-size: 0.85em; line-height: 1.5;
+        }
+        .info-box {
+            background: rgba(245,158,11,0.2); border: 1px solid #F59E0B;
+            padding: 10px; border-radius: 6px; margin-top: 10px;
+            font-size: 0.78em; line-height: 1.4;
+        }
+        a { color: #FBBF24; }
+        @keyframes pulse { 0%,100%{opacity:1;} 50%{opacity:0.4;} }
+        .hide { display: none; }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h1>📍 BUBT Bus GPS Broadcaster</h1>
+        
+        <label>Select your bus:</label>
+        <select id="busSelect">
+            {% for bus in buses %}
+            <option value="{{ bus.id }}">{{ bus.name }}</option>
+            {% endfor %}
+        </select>
+        
+        <button id="startBtn" onclick="startBroadcast()">▶️ Start Broadcasting</button>
+        <button id="stopBtn" class="stop-btn" onclick="stopBroadcast()" disabled>⏹️ Stop</button>
+        
+        <div class="status">
+            <div><span id="indicator" class="indicator"></span><span id="statusText">Ready</span></div>
+            <div class="coords" id="coords">No location yet</div>
+            <div id="lastSent" style="margin-top:6px; opacity:0.7; font-size:0.85em;"></div>
+        </div>
+        
+        <!-- Diagnostic info -->
+        <div id="errorBox" class="error-box hide"></div>
+        
+        <!-- HTTPS warning -->
+        <div id="httpsWarning" class="info-box hide">
+            ⚠️ <strong>HTTPS Required for GPS!</strong><br>
+            Mobile browsers block GPS on insecure (http://) pages.
+            See instructions below for solutions.
+        </div>
+        
+        <button class="test-btn" onclick="runDiagnostics()" style="margin-top:14px;">
+            🔍 Run Diagnostics
+        </button>
+        
+        <div id="diagnostics" class="status hide" style="margin-top:10px;font-size:0.8em;font-family:monospace;"></div>
+    </div>
+    
+    <script>
+        // ============================================
+        // GPS BROADCASTER WITH DIAGNOSTICS
+        // AUTHOR: Grace Pranto Bairagee
+        // CONTRIBUTOR: Afroza Hoque Rimu - Error handling
+        // ============================================
+        let watchId = null;
+        let sendCount = 0;
+        
+        // Check on page load if HTTPS is needed
+        window.addEventListener('load', () => {
+            const isSecure = window.isSecureContext;
+            const isLocalhost = ['localhost', '127.0.0.1'].includes(window.location.hostname);
+            
+            if (!isSecure && !isLocalhost) {
+                document.getElementById('httpsWarning').classList.remove('hide');
+            }
+        });
+
+        function startBroadcast() {
+            // Hide previous errors
+            document.getElementById('errorBox').classList.add('hide');
+            
+            if (!navigator.geolocation) {
+                showError('❌ Geolocation is not supported by this browser.');
+                return;
+            }
+            
+            const busId = document.getElementById('busSelect').value;
+            
+            document.getElementById('startBtn').disabled = true;
+            document.getElementById('stopBtn').disabled = false;
+            document.getElementById('indicator').classList.add('active');
+            document.getElementById('indicator').classList.remove('error');
+            document.getElementById('statusText').textContent = 'Requesting GPS permission...';
+            
+            // Try a single getCurrentPosition first to trigger permission prompt
+            navigator.geolocation.getCurrentPosition(
+                (pos) => {
+                    document.getElementById('statusText').textContent = 'GPS active! Broadcasting...';
+                    sendGPS(busId, pos);
+                    
+                    // Now start continuous tracking
+                    watchId = navigator.geolocation.watchPosition(
+                        (pos) => sendGPS(busId, pos),
+                        (err) => handleGPSError(err),
+                        { enableHighAccuracy: true, maximumAge: 1000, timeout: 15000 }
+                    );
+                },
+                (err) => handleGPSError(err),
+                { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+            );
+        }
+        
+        function handleGPSError(err) {
+            stopBroadcast();
+            document.getElementById('indicator').classList.add('error');
+            
+            const errorMessages = {
+                1: '🚫 Permission Denied. Please allow location access in your browser settings.',
+                2: '📡 Position Unavailable. GPS signal not found. Make sure location is ON.',
+                3: '⏱️ Request Timeout. GPS took too long to respond.',
+            };
+            
+            const msg = errorMessages[err.code] || `Error: ${err.message}`;
+            document.getElementById('statusText').textContent = 'Error occurred';
+            
+            let fullError = msg + `<br><br><strong>Error details:</strong><br>Code: ${err.code}<br>Message: ${err.message || 'none'}`;
+            
+            // Add HTTPS warning if not on secure context
+            if (!window.isSecureContext && !['localhost','127.0.0.1'].includes(window.location.hostname)) {
+                fullError += `<br><br>⚠️ <strong>This is likely the HTTPS issue!</strong><br>
+                Mobile browsers require HTTPS for GPS. Solutions:<br>
+                • Use Chrome's flag (see below)<br>
+                • Or run an HTTPS tunnel (see instructions)`;
+            }
+            
+            showError(fullError);
+        }
+        
+        function showError(html) {
+            const box = document.getElementById('errorBox');
+            box.innerHTML = html;
+            box.classList.remove('hide');
+        }
+
+        function stopBroadcast() {
+            if (watchId !== null) {
+                navigator.geolocation.clearWatch(watchId);
+                watchId = null;
+            }
+            document.getElementById('startBtn').disabled = false;
+            document.getElementById('stopBtn').disabled = true;
+            document.getElementById('indicator').classList.remove('active');
+            document.getElementById('statusText').textContent = 'Stopped';
+        }
+
+        function sendGPS(busId, pos) {
+            const payload = {
+                bus_id: parseInt(busId),
+                latitude: pos.coords.latitude,
+                longitude: pos.coords.longitude,
+                accuracy: pos.coords.accuracy,
+                speed: pos.coords.speed,
+            };
+            document.getElementById('coords').textContent =
+                `Lat: ${payload.latitude.toFixed(6)}, Lng: ${payload.longitude.toFixed(6)} (±${Math.round(pos.coords.accuracy)}m)`;
+            
+            fetch('/api/gps/update/', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(payload),
+            })
+            .then(r => r.json())
+            .then(d => {
+                if (d.success) {
+                    sendCount++;
+                    document.getElementById('lastSent').textContent =
+                        `✓ Sent ${sendCount} updates to server`;
+                }
+            })
+            .catch(e => {
+                document.getElementById('lastSent').textContent = '⚠️ Send failed: ' + e.message;
+            });
+        }
+        
+        // ============================================
+        // DIAGNOSTICS - Helps identify GPS issues
+        // AUTHOR: Afroza Hoque Rimu
+        // ============================================
+        function runDiagnostics() {
+            const box = document.getElementById('diagnostics');
+            box.classList.remove('hide');
+            
+            const checks = [
+                ['User Agent', navigator.userAgent.substring(0, 60) + '...'],
+                ['Protocol', window.location.protocol],
+                ['Host', window.location.hostname],
+                ['Secure Context', window.isSecureContext ? '✅ YES' : '❌ NO (HTTPS needed for GPS)'],
+                ['Geolocation API', navigator.geolocation ? '✅ Available' : '❌ Not available'],
+                ['Permissions API', navigator.permissions ? '✅ Available' : '⚠️ Not available'],
+            ];
+            
+            box.innerHTML = checks.map(([k, v]) => `<div><strong>${k}:</strong> ${v}</div>`).join('');
+            
+            // Try to query GPS permission state
+            if (navigator.permissions) {
+                navigator.permissions.query({name: 'geolocation'}).then(p => {
+                    box.innerHTML += `<div><strong>GPS Permission:</strong> ${p.state}</div>`;
+                });
+            }
+        }
+    </script>
+</body>
+</html>
