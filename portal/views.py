@@ -494,3 +494,28 @@ def _time_ago(dt):
     if seconds < 86400:
         return f'{int(seconds // 3600)}h ago'
     return f'{int(seconds // 86400)}d ago'
+    
+# ============================================
+# ADMIN: GPS RESET ENDPOINT
+# AUTHOR: Grace Pranto Bairagee - Map management
+# ============================================
+@login_required
+@require_POST
+@csrf_exempt
+def api_gps_reset(request):
+    """Admin: Reset all bus locations to their first stop."""
+    if request.user.role != 'admin':
+        return api_response(False, message='Admin access required', status=403)
+    
+    count = 0
+    for bus in Bus.objects.all():
+        first_stop = bus.stops.order_by('order').first()
+        if first_stop:
+            bus.current_lat = first_stop.latitude
+            bus.current_lng = first_stop.longitude
+            bus.last_updated = timezone.now()
+            bus.save()
+            count += 1
+    
+    return api_response(True, message=f'Reset {count} buses to starting positions',
+                        data={'count': count})

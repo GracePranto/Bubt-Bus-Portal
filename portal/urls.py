@@ -54,6 +54,7 @@ urlpatterns = [
     # ============================================
     path('api/gps/update/', views.api_gps_update, name='api_gps_update'),
     path('api/gps/live/', views.api_gps_live, name='api_gps_live'),
+    path('api/gps/reset/', views.api_gps_reset, name='api_gps_reset'),
 
     # ============================================
     # CREDITS / TEAM

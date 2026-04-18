@@ -587,7 +587,15 @@ App.initMap = async function() {
             '<p style="text-align:center;padding:40px;">Map module loading...</p>';
     }
 };
-
+App.resetGPS = async function() {
+    if (!confirm('Reset all buses to their starting positions?')) return;
+    const res = await apiCall('/api/gps/reset/', {method: 'POST'});
+    if (res.ok && res.data.success) {
+        Toast.success(`Reset ${res.data.data.count} buses!`);
+    } else {
+        Toast.error('Failed to reset positions');
+    }
+};
 // ============================================
 // CREDITS MODAL
 // AUTHOR: Nahid Hassan
