@@ -38,9 +38,8 @@ const MapManager = {
         this.map = L.map('map').setView([23.8123, 90.3654], 12);
 
         // Add OpenStreetMap tiles
-        L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-            attribution: '© OpenStreetMap contributors © CARTO',
-            subdomains: 'abcd',
+         L.tileLayer('https://tiles.stadiamaps.com/tiles/osm_bright/{z}/{x}/{y}{r}.png', {
+            attribution: '© Stadia Maps © OpenStreetMap contributors',
             maxZoom: 20,
         }).addTo(this.map);
 
