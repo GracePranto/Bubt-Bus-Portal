@@ -38,10 +38,9 @@ const MapManager = {
         this.map = L.map('map').setView([23.8123, 90.3654], 12);
 
         // Add OpenStreetMap tiles
-        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-          attribution: '© OpenStreetMap contributors',
-          maxZoom: 18,
-          tileSize: 256,
+       L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+          attribution: 'Tiles © Esri',
+          maxZoom: 19,
         }).addTo(this.map);
 
         // Draw routes and stops for all buses
