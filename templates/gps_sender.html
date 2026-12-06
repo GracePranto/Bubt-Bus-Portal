@@ -1,9 +1,9 @@
 <!--
 ============================================
 FILE: templates/gps_sender.html
-PURPOSE: Page opened on a phone to broadcast GPS coordinates
-AUTHOR: Grace Pranto Bairagee (ID: 20234103237) - Real-time & Maps Specialist
-CONTRIBUTOR: Afroza Hoque Rimu (ID: 20234103239) - Detailed error diagnostics
+PURPOSE: GPS broadcaster with QR support and auto-disconnect
+AUTHOR: Grace Pranto Bairagee (ID: 20234103237)
+CONTRIBUTOR: Afroza Hoque Rimu - Inactivity detection
 ============================================
 -->
 <!DOCTYPE html>
@@ -29,38 +29,36 @@ CONTRIBUTOR: Afroza Hoque Rimu (ID: 20234103239) - Detailed error diagnostics
         button:hover { background: #059669; }
         button:disabled { background: #6B7280; cursor: not-allowed; }
         .stop-btn { background: #EF4444; }
-        .test-btn { background: #F59E0B; font-size: 0.9em; padding: 10px; }
         .status { margin-top: 15px; padding: 12px; border-radius: 8px;
                   background: rgba(255,255,255,0.1); font-size: 0.9em; }
-        .coords { font-family: monospace; font-size: 0.82em;
-                  word-break: break-all; margin-top: 6px; }
+        .coords { font-family: monospace; font-size: 0.82em; word-break: break-all; margin-top: 6px; }
         .indicator { display: inline-block; width: 10px; height: 10px;
                      border-radius: 50%; background: #6B7280; margin-right: 6px; }
         .indicator.active { background: #10B981; animation: pulse 1.5s infinite; }
+        .indicator.warning { background: #F59E0B; }
         .indicator.error { background: #EF4444; }
-        .error-box {
-            background: rgba(239,68,68,0.2); border: 1px solid #EF4444;
-            padding: 12px; border-radius: 8px; margin-top: 12px;
-            font-size: 0.85em; line-height: 1.5;
-        }
-        .info-box {
-            background: rgba(245,158,11,0.2); border: 1px solid #F59E0B;
-            padding: 10px; border-radius: 6px; margin-top: 10px;
-            font-size: 0.78em; line-height: 1.4;
-        }
-        a { color: #FBBF24; }
+        .info-box { background: rgba(245,158,11,0.2); border: 1px solid #F59E0B;
+                    padding: 10px; border-radius: 6px; margin-top: 10px;
+                    font-size: 0.82em; line-height: 1.4; }
+        .qr-badge { background: rgba(16,185,129,0.2); border: 1px solid #10B981;
+                    padding: 10px; border-radius: 6px; margin-bottom: 15px;
+                    font-size: 0.85em; text-align: center; }
         @keyframes pulse { 0%,100%{opacity:1;} 50%{opacity:0.4;} }
-        .hide { display: none; }
     </style>
 </head>
 <body>
     <div class="card">
         <h1>📍 BUBT Bus GPS Broadcaster</h1>
         
+        <div id="qrBadge" class="qr-badge" style="display:none;">
+            ✅ <strong>Connected via QR</strong><br>
+            Bus pre-selected from scan
+        </div>
+        
         <label>Select your bus:</label>
         <select id="busSelect">
             {% for bus in buses %}
-            <option value="{{ bus.id }}">{{ bus.name }}</option>
+            <option value="{{ bus.id }}" data-name="{{ bus.name }}">{{ bus.name }}</option>
             {% endfor %}
         </select>
         
@@ -71,120 +69,139 @@ CONTRIBUTOR: Afroza Hoque Rimu (ID: 20234103239) - Detailed error diagnostics
             <div><span id="indicator" class="indicator"></span><span id="statusText">Ready</span></div>
             <div class="coords" id="coords">No location yet</div>
             <div id="lastSent" style="margin-top:6px; opacity:0.7; font-size:0.85em;"></div>
+            <div id="inactivityTimer" style="margin-top:6px; opacity:0.7; font-size:0.8em;"></div>
         </div>
         
-        <!-- Diagnostic info -->
-        <div id="errorBox" class="error-box hide"></div>
-        
-        <!-- HTTPS warning -->
-        <div id="httpsWarning" class="info-box hide">
-            ⚠️ <strong>HTTPS Required for GPS!</strong><br>
-            Mobile browsers block GPS on insecure (http://) pages.
-            See instructions below for solutions.
+        <div class="info-box">
+            💡 <strong>Auto-Disconnect Policy:</strong><br>
+            Broadcasting will automatically stop if:<br>
+            • Phone is locked or app backgrounded for more than 30 seconds<br>
+            • You must re-scan the QR code to resume tracking
         </div>
-        
-        <button class="test-btn" onclick="runDiagnostics()" style="margin-top:14px;">
-            🔍 Run Diagnostics
-        </button>
-        
-        <div id="diagnostics" class="status hide" style="margin-top:10px;font-size:0.8em;font-family:monospace;"></div>
     </div>
     
     <script>
         // ============================================
-        // GPS BROADCASTER WITH DIAGNOSTICS
+        // GPS BROADCASTER with QR + Auto-Disconnect
         // AUTHOR: Grace Pranto Bairagee
-        // CONTRIBUTOR: Afroza Hoque Rimu - Error handling
+        // CONTRIBUTOR: Afroza Hoque Rimu - Inactivity detection
         // ============================================
         let watchId = null;
         let sendCount = 0;
+        let inactivityTimer = null;
+        let lastActiveTime = Date.now();
+        const INACTIVITY_LIMIT_MS = 30000; // 30 seconds
         
-        // Check on page load if HTTPS is needed
+        // ===== QR CODE SUPPORT: Pre-select bus from URL =====
+        // Example URL: /gps-sender/?bus=3
         window.addEventListener('load', () => {
-            const isSecure = window.isSecureContext;
-            const isLocalhost = ['localhost', '127.0.0.1'].includes(window.location.hostname);
-            
-            if (!isSecure && !isLocalhost) {
-                document.getElementById('httpsWarning').classList.remove('hide');
+            const urlParams = new URLSearchParams(window.location.search);
+            const busParam = urlParams.get('bus');
+            if (busParam) {
+                const select = document.getElementById('busSelect');
+                for (let i = 0; i < select.options.length; i++) {
+                    if (select.options[i].value === busParam) {
+                        select.selectedIndex = i;
+                        select.disabled = true; // Lock selection when via QR
+                        document.getElementById('qrBadge').style.display = 'block';
+                        break;
+                    }
+                }
             }
         });
+        
+        // ===== PAGE VISIBILITY API: Detect phone lock/unfocus =====
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) {
+                // Page is hidden (phone locked or app switched)
+                console.log('[INACTIVITY] Page hidden, starting countdown');
+                startInactivityCountdown();
+            } else {
+                // Page is visible again
+                console.log('[INACTIVITY] Page visible, resetting timer');
+                lastActiveTime = Date.now();
+                clearInactivityCountdown();
+            }
+        });
+        
+        function startInactivityCountdown() {
+            if (!watchId) return; // Not broadcasting, nothing to do
+            lastActiveTime = Date.now();
+            
+            inactivityTimer = setInterval(() => {
+                const elapsed = Date.now() - lastActiveTime;
+                const remaining = Math.max(0, INACTIVITY_LIMIT_MS - elapsed);
+                
+                if (remaining === 0) {
+                    stopBroadcast(true); // auto-stop
+                    document.getElementById('statusText').textContent = '⏸️ Auto-stopped (inactivity)';
+                    document.getElementById('indicator').classList.remove('active');
+                    document.getElementById('indicator').classList.add('warning');
+                    document.getElementById('inactivityTimer').innerHTML = 
+                        '⚠️ Please re-scan QR to resume broadcasting';
+                }
+            }, 1000);
+        }
+        
+        function clearInactivityCountdown() {
+            if (inactivityTimer) {
+                clearInterval(inactivityTimer);
+                inactivityTimer = null;
+            }
+            document.getElementById('inactivityTimer').textContent = '';
+        }
 
         function startBroadcast() {
-            // Hide previous errors
-            document.getElementById('errorBox').classList.add('hide');
-            
             if (!navigator.geolocation) {
-                showError('❌ Geolocation is not supported by this browser.');
+                alert('Geolocation not supported');
                 return;
             }
-            
             const busId = document.getElementById('busSelect').value;
             
             document.getElementById('startBtn').disabled = true;
             document.getElementById('stopBtn').disabled = false;
-            document.getElementById('indicator').classList.add('active');
-            document.getElementById('indicator').classList.remove('error');
-            document.getElementById('statusText').textContent = 'Requesting GPS permission...';
+            document.getElementById('indicator').className = 'indicator active';
+            document.getElementById('statusText').textContent = 'Requesting GPS...';
+            lastActiveTime = Date.now();
             
-            // Try a single getCurrentPosition first to trigger permission prompt
             navigator.geolocation.getCurrentPosition(
                 (pos) => {
-                    document.getElementById('statusText').textContent = 'GPS active! Broadcasting...';
+                    document.getElementById('statusText').textContent = '📡 Broadcasting live';
                     sendGPS(busId, pos);
                     
-                    // Now start continuous tracking
                     watchId = navigator.geolocation.watchPosition(
-                        (pos) => sendGPS(busId, pos),
-                        (err) => handleGPSError(err),
+                        (pos) => {
+                            sendGPS(busId, pos);
+                            lastActiveTime = Date.now(); // Reset inactivity on new GPS
+                        },
+                        (err) => handleError(err),
                         { enableHighAccuracy: true, maximumAge: 1000, timeout: 15000 }
                     );
                 },
-                (err) => handleGPSError(err),
+                (err) => handleError(err),
                 { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
             );
         }
         
-        function handleGPSError(err) {
+        function handleError(err) {
             stopBroadcast();
-            document.getElementById('indicator').classList.add('error');
-            
-            const errorMessages = {
-                1: '🚫 Permission Denied. Please allow location access in your browser settings.',
-                2: '📡 Position Unavailable. GPS signal not found. Make sure location is ON.',
-                3: '⏱️ Request Timeout. GPS took too long to respond.',
-            };
-            
-            const msg = errorMessages[err.code] || `Error: ${err.message}`;
-            document.getElementById('statusText').textContent = 'Error occurred';
-            
-            let fullError = msg + `<br><br><strong>Error details:</strong><br>Code: ${err.code}<br>Message: ${err.message || 'none'}`;
-            
-            // Add HTTPS warning if not on secure context
-            if (!window.isSecureContext && !['localhost','127.0.0.1'].includes(window.location.hostname)) {
-                fullError += `<br><br>⚠️ <strong>This is likely the HTTPS issue!</strong><br>
-                Mobile browsers require HTTPS for GPS. Solutions:<br>
-                • Use Chrome's flag (see below)<br>
-                • Or run an HTTPS tunnel (see instructions)`;
-            }
-            
-            showError(fullError);
-        }
-        
-        function showError(html) {
-            const box = document.getElementById('errorBox');
-            box.innerHTML = html;
-            box.classList.remove('hide');
+            document.getElementById('indicator').className = 'indicator error';
+            document.getElementById('statusText').textContent = 
+                'Error: ' + (err.message || 'GPS unavailable');
         }
 
-        function stopBroadcast() {
+        function stopBroadcast(isAuto) {
             if (watchId !== null) {
                 navigator.geolocation.clearWatch(watchId);
                 watchId = null;
             }
+            clearInactivityCountdown();
             document.getElementById('startBtn').disabled = false;
             document.getElementById('stopBtn').disabled = true;
-            document.getElementById('indicator').classList.remove('active');
-            document.getElementById('statusText').textContent = 'Stopped';
+            if (!isAuto) {
+                document.getElementById('indicator').className = 'indicator';
+                document.getElementById('statusText').textContent = 'Stopped';
+            }
         }
 
         function sendGPS(busId, pos) {
@@ -196,7 +213,7 @@ CONTRIBUTOR: Afroza Hoque Rimu (ID: 20234103239) - Detailed error diagnostics
                 speed: pos.coords.speed,
             };
             document.getElementById('coords').textContent =
-                `Lat: ${payload.latitude.toFixed(6)}, Lng: ${payload.longitude.toFixed(6)} (±${Math.round(pos.coords.accuracy)}m)`;
+                `Lat: ${payload.latitude.toFixed(6)}, Lng: ${payload.longitude.toFixed(6)}`;
             
             fetch('/api/gps/update/', {
                 method: 'POST',
@@ -207,40 +224,10 @@ CONTRIBUTOR: Afroza Hoque Rimu (ID: 20234103239) - Detailed error diagnostics
             .then(d => {
                 if (d.success) {
                     sendCount++;
-                    document.getElementById('lastSent').textContent =
-                        `✓ Sent ${sendCount} updates to server`;
+                    document.getElementById('lastSent').textContent = `✓ Sent ${sendCount} updates`;
                 }
             })
-            .catch(e => {
-                document.getElementById('lastSent').textContent = '⚠️ Send failed: ' + e.message;
-            });
-        }
-        
-        // ============================================
-        // DIAGNOSTICS - Helps identify GPS issues
-        // AUTHOR: Afroza Hoque Rimu
-        // ============================================
-        function runDiagnostics() {
-            const box = document.getElementById('diagnostics');
-            box.classList.remove('hide');
-            
-            const checks = [
-                ['User Agent', navigator.userAgent.substring(0, 60) + '...'],
-                ['Protocol', window.location.protocol],
-                ['Host', window.location.hostname],
-                ['Secure Context', window.isSecureContext ? '✅ YES' : '❌ NO (HTTPS needed for GPS)'],
-                ['Geolocation API', navigator.geolocation ? '✅ Available' : '❌ Not available'],
-                ['Permissions API', navigator.permissions ? '✅ Available' : '⚠️ Not available'],
-            ];
-            
-            box.innerHTML = checks.map(([k, v]) => `<div><strong>${k}:</strong> ${v}</div>`).join('');
-            
-            // Try to query GPS permission state
-            if (navigator.permissions) {
-                navigator.permissions.query({name: 'geolocation'}).then(p => {
-                    box.innerHTML += `<div><strong>GPS Permission:</strong> ${p.state}</div>`;
-                });
-            }
+            .catch(e => console.error('Send failed:', e));
         }
     </script>
 </body>
