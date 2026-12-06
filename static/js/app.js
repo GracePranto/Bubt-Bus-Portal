@@ -629,6 +629,47 @@ App.hideCredits = function() {
     document.getElementById('credits-modal').classList.add('hidden');
 };
 
+
+// ============================================
+// QR CODE DISPLAY FOR DRIVERS
+// AUTHOR: Grace Pranto Bairagee - QR driver onboarding
+// ============================================
+App.showQRCodes = async function() {
+    const modal = document.getElementById('qr-modal');
+    const grid = document.getElementById('qr-grid');
+    grid.innerHTML = '<p class="loading-msg">Loading QR codes...</p>';
+    modal.classList.remove('hidden');
+    
+    // Load buses if not already
+    if (App.buses.length === 0) await App.loadBuses();
+    
+    // Build QR URLs - use current host automatically
+    const baseUrl = window.location.origin;
+    
+    grid.innerHTML = App.buses.map(bus => {
+        const gpsUrl = `${baseUrl}/gps-sender/?bus=${bus.id}`;
+        // Using api.qrserver.com - free QR generator, no account needed
+        const qrImg = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(gpsUrl)}`;
+        return `
+            <div style="background:white; padding:14px; border-radius:12px; text-align:center;
+                        box-shadow:0 2px 8px rgba(0,0,0,0.1); border-top:5px solid ${bus.color};">
+                <div style="font-weight:700; color:${bus.color}; font-size:1.1em; margin-bottom:8px;">
+                    🚌 ${bus.name}
+                </div>
+                <img src="${qrImg}" alt="QR for ${bus.name}" 
+                     style="width:100%; max-width:180px; height:auto; border-radius:6px;">
+                <div style="font-size:0.72em; color:#6B7280; margin-top:8px; word-break:break-all;">
+                    ${gpsUrl}
+                </div>
+            </div>
+        `;
+    }).join('');
+};
+
+App.hideQRCodes = function() {
+    document.getElementById('qr-modal').classList.add('hidden');
+};
+
 // ============================================
 // UTILITY: HTML escape (XSS prevention)
 // AUTHOR: Afroza Hoque Rimu - Security
