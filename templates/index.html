@@ -208,14 +208,26 @@ CONTRIBUTORS:
                 <div class="dash-desc">Review feedback</div>
             </button>
         </div>
-        <div class="admin-extras">
-            <button class="btn btn-secondary" onclick="window.open('/gps-sender/', '_blank')">
-                📱 Open GPS Sender (for paired phone)
-            </button>
-            <button class="btn btn-secondary" onclick="App.resetGPS()" style="margin-left:10px;">
-				🔄 Reset Bus Positions
-			</button>
+       <div class="admin-extras">
+    <button class="btn btn-secondary" onclick="App.showQRCodes()">
+        📱 Show Driver QR Codes
+    </button>
+    <button class="btn btn-secondary" onclick="App.resetGPS()" style="margin-left:10px;">
+        🔄 Reset Bus Positions
+    </button>
+</div>
+
+<!-- QR Codes Modal -->
+<div id="qr-modal" class="modal hidden" onclick="App.hideQRCodes()">
+    <div class="modal-content" onclick="event.stopPropagation()" style="max-width:700px;">
+        <button class="modal-close" onclick="App.hideQRCodes()">×</button>
+        <h2>🚌 Driver QR Codes</h2>
+        <p class="modal-subtitle">Each driver scans their bus's QR code to start broadcasting GPS automatically. Broadcasting will auto-stop after 30 seconds of inactivity.</p>
+        <div id="qr-grid" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:16px; margin-top:20px;">
+            <p class="loading-msg">Loading QR codes...</p>
         </div>
+    </div>
+</div>
     </section>
 
     <!-- ============================================
