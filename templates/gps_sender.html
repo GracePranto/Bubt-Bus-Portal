@@ -1,9 +1,11 @@
 <!--
 ============================================
 FILE: templates/gps_sender.html
-PURPOSE: GPS broadcaster with QR support and auto-disconnect
+PURPOSE: Driver interface with password auth + live map view
 AUTHOR: Grace Pranto Bairagee (ID: 20234103237)
-CONTRIBUTOR: Afroza Hoque Rimu - Inactivity detection
+CONTRIBUTORS:
+  - Afroza Hoque Rimu - Inactivity detection
+  - Maksura Jahan Likhon - Password authentication
 ============================================
 -->
 <!DOCTYPE html>
@@ -11,224 +13,444 @@ CONTRIBUTOR: Afroza Hoque Rimu - Inactivity detection
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>GPS Broadcaster — BUBT Bus</title>
+    <title>Driver Portal — BUBT Bus</title>
+    
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
         body { font-family: -apple-system, sans-serif;
                background: linear-gradient(135deg, #1E40AF, #10B981);
-               color: white; min-height: 100vh; padding: 20px;
-               display: flex; align-items: center; justify-content: center; }
+               color: white; min-height: 100vh; }
+        
+        /* ===== AUTH SCREEN ===== */
+        .auth-wrap {
+            min-height: 100vh; display: flex; align-items: center;
+            justify-content: center; padding: 20px;
+        }
         .card { background: rgba(0,0,0,0.4); backdrop-filter: blur(10px);
                 padding: 25px; border-radius: 16px; max-width: 420px; width: 100%; }
         h1 { font-size: 1.4em; text-align: center; margin-bottom: 16px; }
-        label { font-size: 0.85em; opacity: 0.85; }
-        select, button { width: 100%; padding: 14px; border-radius: 8px;
-                          border: none; font-size: 1em; margin: 8px 0; }
+        label { font-size: 0.85em; opacity: 0.85; display:block; margin-top:8px; }
+        input, select, button { width: 100%; padding: 14px; border-radius: 8px;
+                                border: none; font-size: 1em; margin: 6px 0; font-family: inherit; }
+        input { background: rgba(255,255,255,0.95); color: #1F2937; }
         button { background: #10B981; color: white; font-weight: bold;
                  cursor: pointer; transition: 0.2s; }
         button:hover { background: #059669; }
         button:disabled { background: #6B7280; cursor: not-allowed; }
         .stop-btn { background: #EF4444; }
-        .status { margin-top: 15px; padding: 12px; border-radius: 8px;
-                  background: rgba(255,255,255,0.1); font-size: 0.9em; }
-        .coords { font-family: monospace; font-size: 0.82em; word-break: break-all; margin-top: 6px; }
-        .indicator { display: inline-block; width: 10px; height: 10px;
-                     border-radius: 50%; background: #6B7280; margin-right: 6px; }
-        .indicator.active { background: #10B981; animation: pulse 1.5s infinite; }
-        .indicator.warning { background: #F59E0B; }
-        .indicator.error { background: #EF4444; }
-        .info-box { background: rgba(245,158,11,0.2); border: 1px solid #F59E0B;
-                    padding: 10px; border-radius: 6px; margin-top: 10px;
-                    font-size: 0.82em; line-height: 1.4; }
+        .stop-btn:hover { background: #DC2626; }
+        
         .qr-badge { background: rgba(16,185,129,0.2); border: 1px solid #10B981;
                     padding: 10px; border-radius: 6px; margin-bottom: 15px;
                     font-size: 0.85em; text-align: center; }
+        .info-box { background: rgba(245,158,11,0.2); border: 1px solid #F59E0B;
+                    padding: 10px; border-radius: 6px; margin-top: 10px;
+                    font-size: 0.78em; line-height: 1.4; }
+        .error-box { background: rgba(239,68,68,0.2); border: 1px solid #EF4444;
+                     padding: 10px; border-radius: 6px; margin-top: 10px;
+                     font-size: 0.85em; text-align: center; }
+        
+        /* ===== DRIVER VIEW (Map + Controls) ===== */
+        .driver-view { display: none; min-height: 100vh;
+                       flex-direction: column; }
+        .top-bar {
+            background: rgba(0,0,0,0.5); backdrop-filter: blur(10px);
+            padding: 12px 16px; display: flex; justify-content: space-between;
+            align-items: center; flex-wrap: wrap; gap: 10px;
+        }
+        .bus-info {
+            display: flex; align-items: center; gap: 10px;
+        }
+        .bus-badge {
+            background: var(--bus-color, #10B981); padding: 6px 12px;
+            border-radius: 20px; font-weight: bold; font-size: 0.9em;
+        }
+        .status-chip {
+            display: inline-flex; align-items: center; gap: 6px;
+            background: rgba(255,255,255,0.15); padding: 6px 12px;
+            border-radius: 20px; font-size: 0.85em;
+        }
+        .indicator { display: inline-block; width: 10px; height: 10px;
+                     border-radius: 50%; background: #6B7280; }
+        .indicator.active { background: #10B981; animation: pulse 1.5s infinite; }
+        .indicator.warning { background: #F59E0B; }
+        .indicator.error { background: #EF4444; }
         @keyframes pulse { 0%,100%{opacity:1;} 50%{opacity:0.4;} }
+        
+        #driverMap { flex: 1; min-height: 60vh; width: 100%; }
+        
+        .bottom-panel {
+            background: rgba(0,0,0,0.5); backdrop-filter: blur(10px);
+            padding: 14px 16px; border-top: 1px solid rgba(255,255,255,0.1);
+        }
+        .coords { font-family: monospace; font-size: 0.8em;
+                  opacity: 0.85; margin: 4px 0; }
+        .btn-row { display: flex; gap: 10px; margin-top: 10px; }
+        .btn-row button { flex: 1; margin: 0; padding: 12px; }
+        
+        .inactivity-warning {
+            background: rgba(245,158,11,0.3); padding: 8px; border-radius: 6px;
+            text-align: center; font-size: 0.82em; margin-top: 8px;
+        }
+        
+        /* ===== CUSTOM BUS MARKER ===== */
+        .driver-bus-icon {
+            background: transparent !important; border: none !important;
+        }
     </style>
 </head>
 <body>
+
+<!-- ============================================
+     SCREEN 1: AUTHENTICATION (password + bus select)
+     ============================================ -->
+<div id="authScreen" class="auth-wrap">
     <div class="card">
-        <h1>📍 BUBT Bus GPS Broadcaster</h1>
+        <h1>🚌 BUBT Driver Portal</h1>
         
         <div id="qrBadge" class="qr-badge" style="display:none;">
-            ✅ <strong>Connected via QR</strong><br>
-            Bus pre-selected from scan
+            ✅ <strong>QR Code Scanned</strong><br>
+            Bus pre-selected
         </div>
         
         <label>Select your bus:</label>
         <select id="busSelect">
             {% for bus in buses %}
-            <option value="{{ bus.id }}" data-name="{{ bus.name }}">{{ bus.name }}</option>
+            <option value="{{ bus.id }}" 
+                    data-name="{{ bus.name }}" 
+                    data-color="{{ bus.color_hex }}">{{ bus.name }}</option>
             {% endfor %}
         </select>
         
-        <button id="startBtn" onclick="startBroadcast()">▶️ Start Broadcasting</button>
-        <button id="stopBtn" class="stop-btn" onclick="stopBroadcast()" disabled>⏹️ Stop</button>
+        <label>Driver Password:</label>
+        <input type="password" id="driverPassword" 
+               placeholder="Enter driver password" autocomplete="off">
         
-        <div class="status">
-            <div><span id="indicator" class="indicator"></span><span id="statusText">Ready</span></div>
-            <div class="coords" id="coords">No location yet</div>
-            <div id="lastSent" style="margin-top:6px; opacity:0.7; font-size:0.85em;"></div>
-            <div id="inactivityTimer" style="margin-top:6px; opacity:0.7; font-size:0.8em;"></div>
-        </div>
+        <button onclick="authenticateDriver()">🔓 Authenticate & Continue</button>
+        
+        <div id="authError" class="error-box" style="display:none;"></div>
         
         <div class="info-box">
-            💡 <strong>Auto-Disconnect Policy:</strong><br>
-            Broadcasting will automatically stop if:<br>
-            • Phone is locked or app backgrounded for more than 30 seconds<br>
-            • You must re-scan the QR code to resume tracking
+            💡 Enter the shared driver password provided by the transport office. 
+            After authentication, you'll see a live map of your bus.
+        </div>
+    </div>
+</div>
+
+<!-- ============================================
+     SCREEN 2: DRIVER MAP VIEW
+     ============================================ -->
+<div id="driverView" class="driver-view">
+    <div class="top-bar">
+        <div class="bus-info">
+            <span id="busBadge" class="bus-badge">🚌 Bus</span>
+            <span class="status-chip">
+                <span id="indicator" class="indicator"></span>
+                <span id="statusText">Ready</span>
+            </span>
+        </div>
+        <div class="status-chip">
+            <span id="updateCount">0 updates sent</span>
         </div>
     </div>
     
-    <script>
-        // ============================================
-        // GPS BROADCASTER with QR + Auto-Disconnect
-        // AUTHOR: Grace Pranto Bairagee
-        // CONTRIBUTOR: Afroza Hoque Rimu - Inactivity detection
-        // ============================================
-        let watchId = null;
-        let sendCount = 0;
-        let inactivityTimer = null;
-        let lastActiveTime = Date.now();
-        const INACTIVITY_LIMIT_MS = 30000; // 30 seconds
-        
-        // ===== QR CODE SUPPORT: Pre-select bus from URL =====
-        // Example URL: /gps-sender/?bus=3
-        window.addEventListener('load', () => {
-            const urlParams = new URLSearchParams(window.location.search);
-            const busParam = urlParams.get('bus');
-            if (busParam) {
-                const select = document.getElementById('busSelect');
-                for (let i = 0; i < select.options.length; i++) {
-                    if (select.options[i].value === busParam) {
-                        select.selectedIndex = i;
-                        select.disabled = true; // Lock selection when via QR
-                        document.getElementById('qrBadge').style.display = 'block';
-                        break;
-                    }
-                }
-            }
-        });
-        
-        // ===== PAGE VISIBILITY API: Detect phone lock/unfocus =====
-        document.addEventListener('visibilitychange', () => {
-            if (document.hidden) {
-                // Page is hidden (phone locked or app switched)
-                console.log('[INACTIVITY] Page hidden, starting countdown');
-                startInactivityCountdown();
-            } else {
-                // Page is visible again
-                console.log('[INACTIVITY] Page visible, resetting timer');
-                lastActiveTime = Date.now();
-                clearInactivityCountdown();
-            }
-        });
-        
-        function startInactivityCountdown() {
-            if (!watchId) return; // Not broadcasting, nothing to do
-            lastActiveTime = Date.now();
-            
-            inactivityTimer = setInterval(() => {
-                const elapsed = Date.now() - lastActiveTime;
-                const remaining = Math.max(0, INACTIVITY_LIMIT_MS - elapsed);
-                
-                if (remaining === 0) {
-                    stopBroadcast(true); // auto-stop
-                    document.getElementById('statusText').textContent = '⏸️ Auto-stopped (inactivity)';
-                    document.getElementById('indicator').classList.remove('active');
-                    document.getElementById('indicator').classList.add('warning');
-                    document.getElementById('inactivityTimer').innerHTML = 
-                        '⚠️ Please re-scan QR to resume broadcasting';
-                }
-            }, 1000);
-        }
-        
-        function clearInactivityCountdown() {
-            if (inactivityTimer) {
-                clearInterval(inactivityTimer);
-                inactivityTimer = null;
-            }
-            document.getElementById('inactivityTimer').textContent = '';
-        }
+    <div id="driverMap"></div>
+    
+    <div class="bottom-panel">
+        <div class="coords" id="coords">Waiting for GPS signal...</div>
+        <div class="coords" id="accuracyInfo"></div>
+        <div class="btn-row">
+            <button id="startBtn" onclick="startBroadcast()">▶️ Start Broadcasting</button>
+            <button id="stopBtn" class="stop-btn" onclick="stopBroadcast(false)" disabled>⏹️ Stop</button>
+        </div>
+        <div id="inactivityWarning" class="inactivity-warning" style="display:none;"></div>
+    </div>
+</div>
 
-        function startBroadcast() {
-            if (!navigator.geolocation) {
-                alert('Geolocation not supported');
-                return;
+<!-- Leaflet JS -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+// ============================================
+// DRIVER PORTAL LOGIC
+// AUTHOR: Grace Pranto Bairagee
+// ============================================
+let selectedBusId = null;
+let selectedBusName = '';
+let selectedBusColor = '#10B981';
+let driverMap = null;
+let busMarker = null;
+let watchId = null;
+let sendCount = 0;
+let lastActiveTime = Date.now();
+let inactivityTimer = null;
+const INACTIVITY_LIMIT_MS = 30000;  // 30 seconds
+
+// ===== QR PRE-SELECTION =====
+window.addEventListener('load', () => {
+    const urlParams = new URLSearchParams(window.location.search);
+    const busParam = urlParams.get('bus');
+    if (busParam) {
+        const select = document.getElementById('busSelect');
+        for (let i = 0; i < select.options.length; i++) {
+            if (select.options[i].value === busParam) {
+                select.selectedIndex = i;
+                select.disabled = true;
+                document.getElementById('qrBadge').style.display = 'block';
+                document.getElementById('driverPassword').focus();
+                break;
             }
-            const busId = document.getElementById('busSelect').value;
+        }
+    }
+});
+
+// ===== AUTHENTICATION =====
+async function authenticateDriver() {
+    const password = document.getElementById('driverPassword').value;
+    const errorBox = document.getElementById('authError');
+    errorBox.style.display = 'none';
+    
+    if (!password) {
+        errorBox.textContent = 'Please enter the driver password';
+        errorBox.style.display = 'block';
+        return;
+    }
+    
+    try {
+        const response = await fetch('/api/driver/auth/', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({password: password}),
+        });
+        const data = await response.json();
+        
+        if (data.success) {
+            // Successful auth - setup driver view
+            const select = document.getElementById('busSelect');
+            const opt = select.options[select.selectedIndex];
+            selectedBusId = parseInt(opt.value);
+            selectedBusName = opt.getAttribute('data-name');
+            selectedBusColor = opt.getAttribute('data-color') || '#10B981';
             
-            document.getElementById('startBtn').disabled = true;
-            document.getElementById('stopBtn').disabled = false;
-            document.getElementById('indicator').className = 'indicator active';
-            document.getElementById('statusText').textContent = 'Requesting GPS...';
-            lastActiveTime = Date.now();
+            showDriverView();
+        } else {
+            errorBox.textContent = '❌ ' + (data.message || 'Invalid password');
+            errorBox.style.display = 'block';
+            document.getElementById('driverPassword').value = '';
+        }
+    } catch (err) {
+        errorBox.textContent = '⚠️ Connection error. Please try again.';
+        errorBox.style.display = 'block';
+    }
+}
+
+// Allow Enter key to submit password
+document.getElementById('driverPassword').addEventListener('keypress', (e) => {
+    if (e.key === 'Enter') authenticateDriver();
+});
+
+// ===== SHOW DRIVER VIEW (after auth) =====
+function showDriverView() {
+    document.getElementById('authScreen').style.display = 'none';
+    document.getElementById('driverView').style.display = 'flex';
+    
+    // Update bus badge
+    const badge = document.getElementById('busBadge');
+    badge.textContent = `🚌 ${selectedBusName}`;
+    badge.style.background = selectedBusColor;
+    
+    // Initialize the map
+    initDriverMap();
+}
+
+// ===== INITIALIZE MAP =====
+function initDriverMap() {
+    driverMap = L.map('driverMap').setView([23.8223, 90.3654], 13);
+    
+    L.tileLayer('https://tiles.stadiamaps.com/tiles/osm_bright/{z}/{x}/{y}{r}.png', {
+        attribution: '© Stadia Maps © OpenStreetMap contributors',
+        maxZoom: 20,
+    }).addTo(driverMap);
+    
+    // Fetch bus route and draw it
+    fetch('/api/buses/')
+        .then(r => r.json())
+        .then(data => {
+            const bus = data.data.buses.find(b => b.id === selectedBusId);
+            if (bus && bus.stops && bus.stops.length > 0) {
+                // Draw route line
+                const coords = bus.stops.map(s => [s.lat, s.lng]);
+                L.polyline(coords, {
+                    color: selectedBusColor,
+                    weight: 5,
+                    opacity: 0.7,
+                    dashArray: '8, 6',
+                }).addTo(driverMap);
+                
+                // Draw stops
+                bus.stops.forEach(stop => {
+                    L.circleMarker([stop.lat, stop.lng], {
+                        radius: 6,
+                        fillColor: selectedBusColor,
+                        color: 'white',
+                        weight: 2,
+                        fillOpacity: 0.9,
+                    }).addTo(driverMap).bindTooltip(stop.name);
+                });
+                
+                // Fit map to route
+                driverMap.fitBounds(coords, {padding: [30, 30]});
+            }
+        });
+    
+    // Create bus marker at initial position (default BUBT area)
+    const busIcon = L.divIcon({
+        className: 'driver-bus-icon',
+        html: `<div style="background:${selectedBusColor}; color:white;
+                    width:44px; height:44px; border-radius:50%;
+                    display:flex; align-items:center; justify-content:center;
+                    font-size:22px; border:4px solid white;
+                    box-shadow:0 4px 14px rgba(0,0,0,0.5);
+                    animation: pulse 2s infinite;">🚌</div>`,
+        iconSize: [44, 44],
+        iconAnchor: [22, 22],
+    });
+    busMarker = L.marker([23.8223, 90.3654], {icon: busIcon}).addTo(driverMap);
+    busMarker.bindPopup(`<b>${selectedBusName}</b><br>Your bus`);
+}
+
+// ===== PAGE VISIBILITY (inactivity detection) =====
+document.addEventListener('visibilitychange', () => {
+    if (document.hidden && watchId) {
+        startInactivityCountdown();
+    } else {
+        lastActiveTime = Date.now();
+        clearInactivityCountdown();
+        document.getElementById('inactivityWarning').style.display = 'none';
+    }
+});
+
+function startInactivityCountdown() {
+    lastActiveTime = Date.now();
+    inactivityTimer = setInterval(() => {
+        const elapsed = Date.now() - lastActiveTime;
+        if (elapsed >= INACTIVITY_LIMIT_MS) {
+            stopBroadcast(true);
+            const warn = document.getElementById('inactivityWarning');
+            warn.innerHTML = '⚠️ Broadcasting auto-stopped due to inactivity.<br>Please re-scan QR to resume.';
+            warn.style.display = 'block';
+            document.getElementById('indicator').className = 'indicator warning';
+            document.getElementById('statusText').textContent = 'Auto-stopped';
+        }
+    }, 1000);
+}
+
+function clearInactivityCountdown() {
+    if (inactivityTimer) {
+        clearInterval(inactivityTimer);
+        inactivityTimer = null;
+    }
+}
+
+// ===== START BROADCASTING =====
+function startBroadcast() {
+    if (!navigator.geolocation) {
+        alert('Geolocation not supported');
+        return;
+    }
+    
+    document.getElementById('startBtn').disabled = true;
+    document.getElementById('stopBtn').disabled = false;
+    document.getElementById('indicator').className = 'indicator active';
+    document.getElementById('statusText').textContent = 'Broadcasting';
+    document.getElementById('inactivityWarning').style.display = 'none';
+    lastActiveTime = Date.now();
+    
+    navigator.geolocation.getCurrentPosition(
+        (pos) => {
+            sendGPS(pos);
+            updateMapPosition(pos);
             
-            navigator.geolocation.getCurrentPosition(
+            // Start continuous tracking
+            watchId = navigator.geolocation.watchPosition(
                 (pos) => {
-                    document.getElementById('statusText').textContent = '📡 Broadcasting live';
-                    sendGPS(busId, pos);
-                    
-                    watchId = navigator.geolocation.watchPosition(
-                        (pos) => {
-                            sendGPS(busId, pos);
-                            lastActiveTime = Date.now(); // Reset inactivity on new GPS
-                        },
-                        (err) => handleError(err),
-                        { enableHighAccuracy: true, maximumAge: 1000, timeout: 15000 }
-                    );
+                    sendGPS(pos);
+                    updateMapPosition(pos);
+                    lastActiveTime = Date.now();
                 },
                 (err) => handleError(err),
-                { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+                { enableHighAccuracy: true, maximumAge: 1000, timeout: 15000 }
             );
-        }
-        
-        function handleError(err) {
-            stopBroadcast();
-            document.getElementById('indicator').className = 'indicator error';
-            document.getElementById('statusText').textContent = 
-                'Error: ' + (err.message || 'GPS unavailable');
-        }
+        },
+        (err) => handleError(err),
+        { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+    );
+}
 
-        function stopBroadcast(isAuto) {
-            if (watchId !== null) {
-                navigator.geolocation.clearWatch(watchId);
-                watchId = null;
-            }
-            clearInactivityCountdown();
-            document.getElementById('startBtn').disabled = false;
-            document.getElementById('stopBtn').disabled = true;
-            if (!isAuto) {
-                document.getElementById('indicator').className = 'indicator';
-                document.getElementById('statusText').textContent = 'Stopped';
-            }
-        }
+function updateMapPosition(pos) {
+    const latlng = [pos.coords.latitude, pos.coords.longitude];
+    if (busMarker) {
+        busMarker.setLatLng(latlng);
+        // Smooth pan to follow bus (only if close to view)
+        driverMap.panTo(latlng, {animate: true, duration: 0.5});
+    }
+}
 
-        function sendGPS(busId, pos) {
-            const payload = {
-                bus_id: parseInt(busId),
-                latitude: pos.coords.latitude,
-                longitude: pos.coords.longitude,
-                accuracy: pos.coords.accuracy,
-                speed: pos.coords.speed,
-            };
-            document.getElementById('coords').textContent =
-                `Lat: ${payload.latitude.toFixed(6)}, Lng: ${payload.longitude.toFixed(6)}`;
-            
-            fetch('/api/gps/update/', {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify(payload),
-            })
-            .then(r => r.json())
-            .then(d => {
-                if (d.success) {
-                    sendCount++;
-                    document.getElementById('lastSent').textContent = `✓ Sent ${sendCount} updates`;
-                }
-            })
-            .catch(e => console.error('Send failed:', e));
+function handleError(err) {
+    stopBroadcast(false);
+    document.getElementById('indicator').className = 'indicator error';
+    document.getElementById('statusText').textContent = 'Error';
+    document.getElementById('coords').textContent = 
+        'GPS Error: ' + (err.message || 'Unknown error');
+}
+
+function stopBroadcast(isAuto) {
+    if (watchId !== null) {
+        navigator.geolocation.clearWatch(watchId);
+        watchId = null;
+    }
+    clearInactivityCountdown();
+    document.getElementById('startBtn').disabled = false;
+    document.getElementById('stopBtn').disabled = true;
+    if (!isAuto) {
+        document.getElementById('indicator').className = 'indicator';
+        document.getElementById('statusText').textContent = 'Stopped';
+    }
+}
+
+function sendGPS(pos) {
+    const payload = {
+        bus_id: selectedBusId,
+        latitude: pos.coords.latitude,
+        longitude: pos.coords.longitude,
+        accuracy: pos.coords.accuracy,
+        speed: pos.coords.speed,
+    };
+    
+    document.getElementById('coords').textContent =
+        `📍 ${payload.latitude.toFixed(6)}, ${payload.longitude.toFixed(6)}`;
+    document.getElementById('accuracyInfo').textContent =
+        `Accuracy: ±${Math.round(pos.coords.accuracy)}m` +
+        (pos.coords.speed ? ` | Speed: ${(pos.coords.speed * 3.6).toFixed(1)} km/h` : '');
+    
+    fetch('/api/gps/update/', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(payload),
+    })
+    .then(r => r.json())
+    .then(d => {
+        if (d.success) {
+            sendCount++;
+            document.getElementById('updateCount').textContent = `${sendCount} updates sent`;
         }
-    </script>
+    })
+    .catch(e => console.error('Send failed:', e));
+}
+</script>
+
 </body>
 </html>
