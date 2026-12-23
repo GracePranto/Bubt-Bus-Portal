@@ -270,10 +270,10 @@ function showDriverView() {
 function initDriverMap() {
     driverMap = L.map('driverMap').setView([23.8223, 90.3654], 13);
     
-    L.tileLayer('https://tiles.stadiamaps.com/tiles/osm_bright/{z}/{x}/{y}{r}.png', {
-        attribution: '© Stadia Maps © OpenStreetMap contributors',
-        maxZoom: 20,
-    }).addTo(driverMap);
+ L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+    attribution: 'Tiles © Esri',
+    maxZoom: 19,
+}).addTo(driverMap);
     
     // Fetch bus route and draw it
     fetch('/api/buses/')
