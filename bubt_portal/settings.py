@@ -143,6 +143,12 @@ SESSION_COOKIE_AGE = 86400  # 24 hours
 SESSION_EXPIRE_AT_BROWSER_CLOSE = False
 
 # ============================================
+# DRIVER PORTAL SETTINGS
+# AUTHOR: Grace Pranto Bairagee - Driver auth
+# ============================================
+DRIVER_PASSWORD = 'bubt2024'  # Shared password for all bus drivers
+
+# ============================================
 # CUSTOM USER MODEL
 # AUTHOR: Ashik Roy - Override default User
 # ============================================
