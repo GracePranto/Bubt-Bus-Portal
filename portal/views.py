@@ -519,3 +519,25 @@ def api_gps_reset(request):
     
     return api_response(True, message=f'Reset {count} buses to starting positions',
                         data={'count': count})
+
+
+
+# ============================================
+# DRIVER AUTHENTICATION ENDPOINT
+# AUTHOR: Grace Pranto Bairagee - Driver login
+# Validates driver password for GPS access
+# ============================================
+from django.conf import settings
+
+@require_POST
+@csrf_exempt
+def api_driver_auth(request):
+    """Verify driver password before allowing GPS broadcast."""
+    try:
+        data = json.loads(request.body)
+        password = data.get('password', '')
+        if password == settings.DRIVER_PASSWORD:
+            return api_response(True, message='Driver authenticated')
+        return api_response(False, message='Invalid driver password', status=401)
+    except json.JSONDecodeError:
+        return api_response(False, message='Invalid request', status=400)
