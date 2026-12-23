@@ -20,7 +20,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # ============================================
 SECRET_KEY = 'django-insecure-bubt-bus-portal-dev-key-change-in-production-2024'
 DEBUG = True
-ALLOWED_HOSTS = ['*']  # Allow all for dev; restrict in production
+ALLOWED_HOSTS = ['bubtbusportal.pythonanywhere.com', '127.0.0.1', 'localhost']
 
 # ============================================
 # APPLICATION DEFINITION
